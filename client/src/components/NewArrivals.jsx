@@ -1,112 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Sparkles, Heart, Maximize2, ShoppingBag, Star, ArrowRight } from 'lucide-react';
 
-export const NEW_ARRIVALS_DATA = [
-  {
-    id: 'na-1',
-    name: 'Imperial Gold-Trimmed Silk Abaya',
-    category: 'Abayas',
-    subCategory: 'Royal Robes',
-    price: 245.00,
-    originalPrice: 310.00,
-    rating: 4.9,
-    reviews: 24,
-    image: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=600&q=75',
-    tag: 'Haute Couture',
-    description: 'Floor-sweeping pure silk abaya adorned with hand-embellished 24k gold bullion wire embroidery and gentle flowing bell sleeves.'
-  },
-  {
-    id: 'na-2',
-    name: 'Emerald Velvet Gala Kaftan',
-    category: 'Occasion Wear',
-    subCategory: 'Gowns & Kaftans',
-    price: 195.00,
-    originalPrice: 260.00,
-    rating: 5.0,
-    reviews: 19,
-    image: 'https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=600&q=75',
-    tag: 'Limited Edition',
-    description: 'Lustrous deep emerald green velvet gala kaftan with crystal-studded Moroccan belt closure and handcrafted zardozi borders.'
-  },
-  {
-    id: 'na-3',
-    name: 'Royal Orchid Organza Gown',
-    category: 'Occasion Wear',
-    subCategory: 'Festive Wear',
-    price: 280.00,
-    originalPrice: 350.00,
-    rating: 4.8,
-    reviews: 16,
-    image: 'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&w=600&q=75',
-    tag: 'Runway Piece',
-    description: 'Ethereal multi-tiered organza evening gown with subtle metallic lavender shimmer, boat neckline, and structured modest drape.'
-  },
-  {
-    id: 'na-4',
-    name: 'Celeste Tiered Modest Dress',
-    category: 'Modest Dresses',
-    subCategory: 'Maxi Dresses',
-    price: 165.00,
-    originalPrice: 220.00,
-    rating: 4.9,
-    reviews: 32,
-    image: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=600&q=75',
-    tag: 'Bestseller Pick',
-    description: 'Breezy layered chiffon tiered maxi dress with delicate bishop sleeves, cinched smocked cuffs, and an accompanying satin sash.'
-  },
-  {
-    id: 'na-5',
-    name: 'Nocturne Black Embroidered Kimono',
-    category: 'Abayas',
-    subCategory: 'Kimono Cuts',
-    price: 220.00,
-    originalPrice: 290.00,
-    rating: 4.9,
-    reviews: 21,
-    image: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=600&q=75',
-    tag: 'Atelier Release',
-    description: 'Sophisticated open-front kimono abaya crafted from premium Nidha fabric with floral tonal lace appliqué along the lapels.'
-  },
-  {
-    id: 'na-6',
-    name: 'Blush Rose Satin Evening Gown',
-    category: 'Occasion Wear',
-    subCategory: 'Silk Satin',
-    price: 210.00,
-    originalPrice: 275.00,
-    rating: 5.0,
-    reviews: 27,
-    image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=600&q=75',
-    tag: 'Eid Special',
-    description: 'Subtle blush rose duchess satin festive gown designed with cowl drapery, long buttoned cuffs, and a detachable pearl-buckle belt.'
-  },
-  {
-    id: 'na-7',
-    name: 'Champagne Silk Hijab & Magnet Set',
-    category: 'Scarves & Hijabs',
-    subCategory: 'Pure Silk',
-    price: 65.00,
-    originalPrice: 85.00,
-    rating: 4.9,
-    reviews: 45,
-    image: 'https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=600&q=75',
-    tag: 'Accessories Set',
-    description: 'Ultra-soft 100% pure mulberry silk scarf paired with two snag-free matte gold magnetic pins crafted to preserve luxury fabrics.'
-  },
-  {
-    id: 'na-8',
-    name: 'Artisan Hand-Woven Cashmere Shawl',
-    category: 'Scarves & Hijabs',
-    subCategory: 'Cashmere',
-    price: 135.00,
-    originalPrice: 175.00,
-    rating: 5.0,
-    reviews: 38,
-    image: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=600&q=75',
-    tag: 'Artisan Made',
-    description: 'Featherweight pure Pashmina cashmere wrap featuring traditional hand-spun needlework borders and delicate eyelash fringe.'
-  }
-];
+export const NEW_ARRIVALS_DATA = [];
 
 export default function NewArrivals({
   products = [],
@@ -124,7 +19,7 @@ export default function NewArrivals({
 
   const sourceList = selectedNewArrivals.length > 0
     ? selectedNewArrivals
-    : (Array.isArray(products) && products.length > 0 ? products.slice(0, 10) : NEW_ARRIVALS_DATA);
+    : (Array.isArray(products) && products.length > 0 ? products.slice(0, 10) : []);
 
   const filteredProducts = sourceList.map((p) => ({
     ...p,
@@ -180,6 +75,10 @@ export default function NewArrivals({
       });
     }
   };
+
+  if (filteredProducts.length === 0) {
+    return null;
+  }
 
   return (
     <section className="new-arrivals-section" aria-label="New Arrivals Haute Couture Collection">

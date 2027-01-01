@@ -1,134 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Heart, Maximize2, ShoppingBag, Star, X, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 
-export const TOP_SELLERS_DATA = [
-  {
-    id: 'ts-1',
-    name: 'Trendy Brown Coat',
-    category: 'Women',
-    subCategory: 'Coats',
-    price: 75.00,
-    originalPrice: 150.00,
-    discount: '50% off',
-    rating: 4.8,
-    reviews: 42,
-    image: 'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: true,
-    description: 'Double-breasted tailored trench coat with matching belt, horn buttons, and smooth satin lining.'
-  },
-  {
-    id: 'ts-2',
-    name: 'Classy Light Coat',
-    category: 'Women',
-    subCategory: 'Coats',
-    price: 165.00,
-    originalPrice: 220.00,
-    discount: '25% off',
-    rating: 4.9,
-    reviews: 64,
-    image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Lightweight wool-blend outerwear featuring notched lapels, relaxed raglan sleeves, and deep pockets.'
-  },
-  {
-    id: 'ts-3',
-    name: 'Modern Brown Dress',
-    category: 'Women',
-    subCategory: 'Dresses',
-    price: 90.00,
-    originalPrice: 100.00,
-    discount: '10% off',
-    rating: 4.8,
-    reviews: 31,
-    image: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Flattering ribbed knit midi silhouette with delicate neckline styling, elasticated waist, and luxury drape.'
-  },
-  {
-    id: 'ts-4',
-    name: 'Modern Polka Dress',
-    category: 'Women',
-    subCategory: 'Dresses',
-    price: 75.00,
-    originalPrice: 100.00,
-    discount: '25% off',
-    rating: 4.7,
-    reviews: 28,
-    image: 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Chic polka-dot patterned cocktail dress featuring subtle pleated tiering and a tailored feminine silhouette.'
-  },
-  {
-    id: 'ts-5',
-    name: 'Bespoke Navy Blazer',
-    category: 'Men',
-    subCategory: 'Blazers',
-    price: 145.00,
-    originalPrice: 195.00,
-    discount: '25% off',
-    rating: 4.9,
-    reviews: 58,
-    image: 'https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Modern slim-fit tailored navy blazer crafted from fine Italian stretch wool for effortless celebratory elegance.'
-  },
-  {
-    id: 'ts-6',
-    name: 'Luxury Quilted Leather Handbag',
-    category: 'Accessories',
-    subCategory: 'Handbags',
-    price: 110.00,
-    originalPrice: 145.00,
-    discount: '24% off',
-    rating: 5.0,
-    reviews: 89,
-    image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Genuine chevron-quilted calfskin shoulder bag with solid gold-toned chain strap and turnlock emblem.'
-  },
-  {
-    id: 'ts-7',
-    name: 'Lubna Pearl & Gold Magnet Set',
-    category: 'Accessories',
-    subCategory: 'Pins & Accents',
-    price: 24.00,
-    originalPrice: 32.00,
-    discount: '25% off',
-    rating: 4.9,
-    reviews: 112,
-    image: 'https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Ultra-strong neodymium magnetic closures coated in 18k gold plating designed to protect delicate silks.'
-  },
-  {
-    id: 'ts-8',
-    name: 'Junior Velvet Festive Dress',
-    category: 'Kids',
-    subCategory: 'Dresses',
-    price: 45.00,
-    originalPrice: 65.00,
-    discount: '30% off',
-    rating: 4.9,
-    reviews: 37,
-    image: 'https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Regal velvet children festive gown embellished with delicate golden lace trim.'
-  },
-  {
-    id: 'ts-9',
-    name: 'Kids Royal Silk Kurta Set',
-    category: 'Kids',
-    subCategory: 'Sets',
-    price: 55.00,
-    originalPrice: 75.00,
-    discount: '26% off',
-    rating: 4.8,
-    reviews: 29,
-    image: 'https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?auto=format&fit=crop&w=600&q=75',
-    hasCountdown: false,
-    description: 'Breathable pure mulberry silk two-piece celebration ensemble for boys and girls.'
-  }
-];
+export const TOP_SELLERS_DATA = [];
 
 export default function TopSellerProducts({ products = [], onAddToCart, showToast, onViewDetails }) {
   const [activeTab, setActiveTab] = useState('All');
@@ -144,7 +17,7 @@ export default function TopSellerProducts({ products = [], onAddToCart, showToas
 
   const sourceList = selectedTopSellers.length > 0
     ? selectedTopSellers
-    : (Array.isArray(products) && products.length > 0 ? products : TOP_SELLERS_DATA);
+    : (Array.isArray(products) && products.length > 0 ? products : []);
 
   const normalizedProducts = sourceList.map((p) => ({
     ...p,
@@ -276,6 +149,10 @@ export default function TopSellerProducts({ products = [], onAddToCart, showToas
       });
     }
   };
+
+  if (normalizedProducts.length === 0) {
+    return null;
+  }
 
   return (
     <section className="top-sellers-section" aria-label="Our Top Seller Products">

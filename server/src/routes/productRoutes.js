@@ -8,13 +8,8 @@ import { cacheResponse, invalidateCache } from '../middleware/cache.js';
 
 const router = express.Router();
 
-// In-memory catalog state for seamless fallback when MongoDB is offline
-let inMemoryProducts = sampleProducts.map((p, idx) => ({
-  ...p,
-  _id: `fallback-${idx + 1}`,
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString()
-}));
+// In-memory catalog fallback starts blank (zero default/demo products)
+let inMemoryProducts = [];
 
 // Category matching helper
 const matchesCategory = (product, catQuery) => {
