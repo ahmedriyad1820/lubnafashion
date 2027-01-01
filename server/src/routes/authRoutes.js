@@ -2,9 +2,28 @@ import express from 'express';
 import crypto from 'crypto';
 import AdminUser from '../models/AdminUser.js';
 import { isMongoConnected } from '../config/db.js';
-import { signAdminToken, requireAdmin } from '../middleware/auth.js';
+import { signAdminToken, verifyAdminToken, requireAdmin } from '../middleware/auth.js';
+import {
+  ADMIN_COOKIE_NAME,
+  createAdminSession,
+  destroySession,
+  destroyUserSessions,
+} from '../middleware/session.js';
+import { noCache } from '../middleware/cache.js';
 
 const router = express.Router();
+router.use(noCache);
+
+const ADMIN_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function setAdminSessionCookie(res, sessionId) {
+  res.setSecureCookie(ADMIN_COOKIE_NAME, sessionId, {
+    maxAge: ADMIN_COOKIE_MAX_AGE_MS,
+    httpOnly: true,
+    sameSite: 'Lax',
+    signed: true,
+  });
+}
 
 // In-memory fallback store if MongoDB is offline (starts empty — zero default passwords!)
 let inMemoryAdmins = [];
@@ -100,7 +119,9 @@ router.post('/setup', async (req, res) => {
         isPrimary: true,
       });
       const safeUser = sanitizeUser(created);
-      const token = signAdminToken(safeUser);
+      const adminSession = await createAdminSession(safeUser, req);
+      setAdminSessionCookie(res, adminSession.sessionId);
+      const token = signAdminToken(safeUser, adminSession.sessionId);
       return res.status(201).json({
         success: true,
         message: 'Super Admin account created successfully',
@@ -123,7 +144,9 @@ router.post('/setup', async (req, res) => {
     inMemoryAdmins.push(createdMem);
 
     const safeMemUser = sanitizeUser(createdMem);
-    const token = signAdminToken(safeMemUser);
+    const adminSession = await createAdminSession(safeMemUser, req);
+    setAdminSessionCookie(res, adminSession.sessionId);
+    const token = signAdminToken(safeMemUser, adminSession.sessionId);
     return res.status(201).json({
       success: true,
       message: 'Super Admin account created successfully',
@@ -177,7 +200,9 @@ router.post('/login', async (req, res) => {
     }
 
     const safeUser = sanitizeUser(admin);
-    const token = signAdminToken(safeUser);
+    const adminSession = await createAdminSession(safeUser, req);
+    setAdminSessionCookie(res, adminSession.sessionId);
+    const token = signAdminToken(safeUser, adminSession.sessionId);
     return res.json({
       success: true,
       message: 'Authenticated successfully',
@@ -190,7 +215,48 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// GET /api/auth/me — Verify active admin session token
+// POST /api/auth/logout — Revoke current admin session & clear HttpOnly cookie
+router.post('/logout', async (req, res) => {
+  try {
+    const cookieSid = req.signedCookies?.[ADMIN_COOKIE_NAME];
+    if (cookieSid) {
+      await destroySession(cookieSid);
+    }
+    const authHeader = req.headers.authorization || '';
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (match) {
+      const payload = verifyAdminToken(match[1].trim());
+      if (payload?.sid) {
+        await destroySession(payload.sid);
+      }
+    }
+    res.clearSecureCookie(ADMIN_COOKIE_NAME);
+    return res.json({
+      success: true,
+      message: 'Logged out and session revoked',
+    });
+  } catch (error) {
+    console.error('Admin logout error:', error);
+    return res.status(500).json({ success: false, message: 'Logout error' });
+  }
+});
+
+// POST /api/auth/logout-all — Revoke all active sessions for this admin
+router.post('/logout-all', requireAdmin, async (req, res) => {
+  try {
+    await destroyUserSessions(req.adminUser?.sub);
+    res.clearSecureCookie(ADMIN_COOKIE_NAME);
+    return res.json({
+      success: true,
+      message: 'All admin sessions revoked',
+    });
+  } catch (error) {
+    console.error('Admin logout-all error:', error);
+    return res.status(500).json({ success: false, message: 'Could not revoke sessions' });
+  }
+});
+
+// GET /api/auth/me — Verify active admin session cookie or token
 router.get('/me', requireAdmin, (req, res) => {
   return res.json({
     success: true,

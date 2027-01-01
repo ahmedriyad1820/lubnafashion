@@ -5,8 +5,10 @@ import Product from '../models/Product.js';
 import { isMongoConnected } from '../config/db.js';
 import { escapeRegex } from '../middleware/security.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { noCache, invalidateCache } from '../middleware/cache.js';
 
 const router = express.Router();
+router.use(noCache);
 
 // Helper: adjust Product stockCount in MongoDB (direction = -1 deducts, +1 restores)
 async function adjustProductStock(items = [], direction = -1) {
@@ -36,6 +38,7 @@ async function adjustProductStock(items = [], direction = -1) {
       await product.save();
     }
   }
+  invalidateCache('products');
 }
 
 // Initial demo orders for fallback / demonstration

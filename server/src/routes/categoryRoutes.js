@@ -2,6 +2,7 @@ import express from 'express';
 import Category from '../models/Category.js';
 import { isMongoConnected } from '../config/db.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { cacheResponse, invalidateCache } from '../middleware/cache.js';
 
 const router = express.Router();
 
@@ -70,7 +71,7 @@ let inMemoryCategories = JSON.parse(JSON.stringify(INITIAL_CATEGORIES));
  * Returns all categories with their subcategories.
  * Auto-seeds with initial categories if MongoDB collection is empty.
  */
-router.get('/', async (req, res) => {
+router.get('/', cacheResponse({ namespace: 'categories', ttlSeconds: 120, browserMaxAge: 60 }), async (req, res) => {
   try {
     if (isMongoConnected) {
       let categories = await Category.find().sort({ createdAt: 1 });
@@ -134,6 +135,7 @@ router.post('/', requireAdmin, async (req, res) => {
   };
 
   try {
+    invalidateCache('categories');
     if (isMongoConnected) {
       // Check duplicate
       const existing = await Category.findOne({
@@ -182,6 +184,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
   const { name, shortName, itemEstimate, subcategories } = req.body;
 
   try {
+    invalidateCache('categories');
     const updateData = {};
     if (name) updateData.name = name.trim();
     if (shortName) updateData.shortName = shortName.trim();
@@ -220,6 +223,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {
+    invalidateCache('categories');
     if (isMongoConnected) {
       const deleted = await Category.findOneAndDelete({
         $or: [{ id: id }, { _id: id.match(/^[0-9a-fA-F]{24}$/) ? id : null }]
@@ -263,6 +267,7 @@ router.post('/:id/subcategories', requireAdmin, async (req, res) => {
   };
 
   try {
+    invalidateCache('categories');
     if (isMongoConnected) {
       const category = await Category.findOne({
         $or: [{ id: id }, { _id: id.match(/^[0-9a-fA-F]{24}$/) ? id : null }]
@@ -324,6 +329,7 @@ router.delete('/:id/subcategories/:subName', requireAdmin, async (req, res) => {
   const decodedSubName = decodeURIComponent(subName).trim();
 
   try {
+    invalidateCache('categories');
     if (isMongoConnected) {
       const category = await Category.findOne({
         $or: [{ id: id }, { _id: id.match(/^[0-9a-fA-F]{24}$/) ? id : null }]
@@ -382,6 +388,7 @@ router.delete('/:id/subcategories/:subName', requireAdmin, async (req, res) => {
  */
 router.post('/reset', requireAdmin, async (req, res) => {
   try {
+    invalidateCache('categories');
     if (isMongoConnected) {
       await Category.deleteMany({});
       const seeded = await Category.insertMany(INITIAL_CATEGORIES);

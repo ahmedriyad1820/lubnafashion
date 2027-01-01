@@ -36,7 +36,19 @@ const CATEGORIES = [
 ];
 
 export default function App() {
-  const [allProducts, setAllProducts] = useState([]);
+  const [allProducts, setAllProducts] = useState(() => {
+    try {
+      const raw = localStorage.getItem('lubna_products_cache');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.data) && Date.now() - parsed.ts < 5 * 60 * 1000) {
+        return parsed.data;
+      }
+    } catch {
+      // ignore corrupted cache
+    }
+    return [];
+  });
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedSubcategories, setSelectedSubcategories] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -81,7 +93,7 @@ export default function App() {
 
   const fetchCategories = async () => {
     try {
-      const res = await fetch('/api/categories');
+      const res = await fetch('/api/categories', { credentials: 'include' });
       if (res.ok) {
         const data = await res.json();
         if (data.data && Array.isArray(data.data) && data.data.length > 0) {
@@ -96,7 +108,7 @@ export default function App() {
 
   const fetchSiteMedia = async () => {
     try {
-      const res = await fetch('/api/media');
+      const res = await fetch('/api/media', { credentials: 'include' });
       if (res.ok) {
         const data = await res.json();
         if (data.data) {
@@ -298,6 +310,16 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
+    // Debounced sync of cart to server-side visitor session cookie
+    const timer = setTimeout(() => {
+      fetch('/api/session', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cart: cartItems }),
+      }).catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
   }, [cartItems]);
 
   useEffect(() => {
@@ -312,7 +334,7 @@ export default function App() {
   // Fetch backend & MongoDB status
   const fetchDbStatus = async () => {
     try {
-      const res = await fetch('/api/health');
+      const res = await fetch('/api/health', { credentials: 'include' });
       if (res.ok) {
         const data = await res.json();
         setDbStatus(data);
@@ -326,20 +348,41 @@ export default function App() {
     }
   };
 
-  // Fetch all master products once or when refreshed
+  // Fetch all master products once or when refreshed (with stale-while-revalidate client cache)
   const fetchProducts = async () => {
-    setIsLoading(true);
+    if (allProducts.length === 0) setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/products');
+      const res = await fetch('/api/products', { credentials: 'include' });
       if (!res.ok) throw new Error(`Server returned status ${res.status}`);
       const data = await res.json();
-      setAllProducts(data.data || []);
+      const list = data.data || [];
+      setAllProducts(list);
+      try {
+        localStorage.setItem('lubna_products_cache', JSON.stringify({ ts: Date.now(), data: list }));
+      } catch {
+        // ignore quota errors
+      }
     } catch (err) {
       console.error('Failed to load products:', err);
-      setError(err.message);
+      if (allProducts.length === 0) setError(err.message);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // Hydrate storefront visitor session (issues/reads HttpOnly lubna_sid cookie)
+  const hydrateVisitorSession = async () => {
+    try {
+      const res = await fetch('/api/session', { credentials: 'include' });
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload?.data?.cart?.length > 0) {
+          setCartItems((prev) => (prev.length === 0 ? payload.data.cart : prev));
+        }
+      }
+    } catch {
+      // ignore if offline
     }
   };
 
@@ -348,6 +391,7 @@ export default function App() {
     fetchProducts();
     fetchSiteMedia();
     fetchCategories();
+    hydrateVisitorSession();
 
     const handleCatalogUpdate = () => {
       fetchProducts();

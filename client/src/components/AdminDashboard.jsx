@@ -84,14 +84,14 @@ export default function AdminDashboard({
     );
   });
 
-  // Authenticated fetch helper for protected admin API routes
+  // Authenticated fetch helper for protected admin API routes (uses HttpOnly session cookie + Bearer fallback)
   const adminFetch = async (url, options = {}) => {
     const token = sessionStorage.getItem('lubna_admin_token') || '';
     const headers = {
       ...(options.headers || {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetch(url, { credentials: 'include', ...options, headers });
     if (res.status === 401) {
       sessionStorage.removeItem('lubna_admin_auth');
       sessionStorage.removeItem('lubna_admin_token');
@@ -111,17 +111,37 @@ export default function AdminDashboard({
   const [failedLoginCount, setFailedLoginCount] = useState(0);
   const [loginLockUntil, setLoginLockUntil] = useState(0);
 
-  // Check if first-time admin setup is required (zero default passwords in code)
+  // Check if first-time admin setup is required & verify active HttpOnly session cookie
   useEffect(() => {
     let active = true;
     const checkSetupStatus = async () => {
       try {
-        const res = await fetch('/api/auth/status');
+        const res = await fetch('/api/auth/status', { credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
           if (active && typeof data.setupRequired === 'boolean') {
             setSetupRequired(data.setupRequired);
           }
+        }
+        // Verify active server-side session (via HttpOnly cookie or Bearer token)
+        const token = sessionStorage.getItem('lubna_admin_token') || '';
+        const meRes = await fetch('/api/auth/me', {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (active && meRes.ok) {
+          const meData = await meRes.json();
+          if (meData.success && meData.user) {
+            sessionStorage.setItem('lubna_admin_auth', 'true');
+            if (meData.user.username) {
+              sessionStorage.setItem('lubna_admin_username', meData.user.username);
+            }
+            setIsAuthenticated(true);
+          }
+        } else if (active && meRes.status === 401) {
+          sessionStorage.removeItem('lubna_admin_auth');
+          sessionStorage.removeItem('lubna_admin_token');
+          setIsAuthenticated(false);
         }
       } catch {
         // ignore if server is unreachable
@@ -876,6 +896,7 @@ export default function AdminDashboard({
     try {
       const res = await fetch('/api/auth/setup', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, username: uname, password: pwd })
       });
@@ -948,6 +969,7 @@ export default function AdminDashboard({
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: uname, password: pwd })
       });
@@ -1010,7 +1032,17 @@ export default function AdminDashboard({
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const token = sessionStorage.getItem('lubna_admin_token') || '';
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    } catch {
+      // Clear local session state even if network request fails
+    }
     sessionStorage.removeItem('lubna_admin_auth');
     sessionStorage.removeItem('lubna_admin_token');
     setIsAuthenticated(false);

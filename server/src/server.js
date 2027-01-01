@@ -12,12 +12,15 @@ import orderRoutes from './routes/orderRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import sessionRoutes from './routes/sessionRoutes.js';
 import {
   securityHeaders,
   buildCorsOptions,
   createRateLimiter,
   sanitizeRequest,
 } from './middleware/security.js';
+import { cookieMiddleware } from './middleware/cookies.js';
+import { visitorSessionMiddleware } from './middleware/session.js';
 
 // Load environment variables (works whether launched from root or /server)
 const __filename = fileURLToPath(import.meta.url);
@@ -32,12 +35,14 @@ const PORT = process.env.PORT || 5000;
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Core Security Middleware
+// Core Security, Cookie & Session Middleware
 app.use(securityHeaders);
 app.use(cors(buildCorsOptions()));
+app.use(cookieMiddleware);
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(sanitizeRequest);
+app.use(visitorSessionMiddleware);
 app.use(morgan('dev'));
 
 // Rate Limiters (General API + stricter order creation guard)
@@ -64,6 +69,7 @@ app.post('/api/auth/setup', authRateLimiter);
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/session', sessionRoutes);
 app.use('/api/health', healthRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
@@ -88,6 +94,7 @@ if (fs.existsSync(clientIndexHtml)) {
       message: 'Welcome to Lubna E-Commerce API',
       endpoints: {
         health: '/api/health',
+        session: '/api/session',
         products: '/api/products',
         orders: '/api/orders',
         media: '/api/media',

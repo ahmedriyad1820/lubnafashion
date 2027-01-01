@@ -2,6 +2,7 @@ import express from 'express';
 import SiteMedia from '../models/SiteMedia.js';
 import { isMongoConnected } from '../config/db.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { cacheResponse, invalidateCache } from '../middleware/cache.js';
 
 const router = express.Router();
 
@@ -67,7 +68,7 @@ let inMemoryMedia = {
 };
 
 // GET current media config
-router.get('/', async (req, res) => {
+router.get('/', cacheResponse({ namespace: 'media', ttlSeconds: 120, browserMaxAge: 60 }), async (req, res) => {
   try {
     if (isMongoConnected) {
       let doc = await SiteMedia.findOne({ key: 'default_media' });
@@ -95,6 +96,7 @@ router.put('/', requireAdmin, async (req, res) => {
   const { heroSlides, categoryImages, newsletterImage, announcementText } = req.body;
 
   try {
+    invalidateCache('media');
     const updateData = {};
     if (heroSlides) updateData.heroSlides = heroSlides;
     if (categoryImages) updateData.categoryImages = categoryImages;
@@ -130,6 +132,7 @@ router.put('/', requireAdmin, async (req, res) => {
 // POST reset to factory defaults
 router.post('/reset', requireAdmin, async (req, res) => {
   try {
+    invalidateCache('media');
     const defaultData = {
       heroSlides: DEFAULT_HERO_SLIDES,
       categoryImages: DEFAULT_CATEGORY_IMAGES,

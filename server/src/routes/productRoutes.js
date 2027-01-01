@@ -4,6 +4,7 @@ import { sampleProducts } from '../data/seedData.js';
 import { isMongoConnected } from '../config/db.js';
 import { escapeRegex } from '../middleware/security.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { cacheResponse, invalidateCache } from '../middleware/cache.js';
 
 const router = express.Router();
 
@@ -42,7 +43,7 @@ const matchesCategory = (product, catQuery) => {
 };
 
 // GET all products with optional category / search filtering
-router.get('/', async (req, res) => {
+router.get('/', cacheResponse({ namespace: 'products', ttlSeconds: 60, browserMaxAge: 20 }), async (req, res) => {
   const { category, search } = req.query;
 
   try {
@@ -134,7 +135,7 @@ router.get('/', async (req, res) => {
 });
 
 // GET single product by ID
-router.get('/:id', async (req, res) => {
+router.get('/:id', cacheResponse({ namespace: 'products', ttlSeconds: 60, browserMaxAge: 20 }), async (req, res) => {
   try {
     if (isMongoConnected) {
       const product = await Product.findById(req.params.id);
@@ -161,6 +162,7 @@ router.get('/:id', async (req, res) => {
 // POST seed / reset products in MongoDB
 router.post('/seed', requireAdmin, async (req, res) => {
   try {
+    invalidateCache('products');
     if (isMongoConnected) {
       await Product.deleteMany({});
       const inserted = await Product.insertMany(sampleProducts);
@@ -196,6 +198,7 @@ router.post('/seed', requireAdmin, async (req, res) => {
 // POST create product
 router.post('/', requireAdmin, async (req, res) => {
   try {
+    invalidateCache('products');
     const payload = {
       name: req.body.name || 'Untitled Piece',
       subtitle: req.body.subtitle || '',
@@ -252,6 +255,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {
+    invalidateCache('products');
     const updateData = { ...req.body };
     delete updateData._id;
 
@@ -330,6 +334,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {
+    invalidateCache('products');
     let deleted = null;
     if (isMongoConnected) {
       deleted = await Product.findByIdAndDelete(id);

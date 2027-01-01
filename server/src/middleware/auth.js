@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { ADMIN_COOKIE_NAME, getSessionById } from './session.js';
 
 // Fallback random secret if JWT_SECRET is not provided in .env
 const FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
@@ -19,7 +20,7 @@ function base64UrlDecode(str) {
   return Buffer.from(normalized + pad, 'base64').toString('utf8');
 }
 
-export function signAdminToken(user) {
+export function signAdminToken(user, sessionId = null) {
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload = {
@@ -27,6 +28,7 @@ export function signAdminToken(user) {
     username: user.username || 'admin',
     name: user.name || 'Admin',
     role: user.role || 'Super Admin',
+    ...(sessionId ? { sid: sessionId } : {}),
     iat: now,
     exp: now + TOKEN_TTL_SECONDS,
   };
@@ -71,7 +73,22 @@ export function verifyAdminToken(token) {
   }
 }
 
-export function requireAdmin(req, res, next) {
+export async function requireAdmin(req, res, next) {
+  // 1. Prefer HttpOnly signed admin session cookie
+  const cookieSessionId = req.signedCookies?.[ADMIN_COOKIE_NAME];
+  if (cookieSessionId) {
+    const activeSession = await getSessionById(cookieSessionId);
+    if (activeSession && activeSession.type === 'admin') {
+      req.adminSessionId = activeSession.sessionId;
+      req.adminUser = {
+        ...activeSession.data,
+        sid: activeSession.sessionId,
+      };
+      return next();
+    }
+  }
+
+  // 2. Fallback to Authorization: Bearer <token>
   const authHeader = req.headers.authorization || '';
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   const token = match ? match[1].trim() : '';
@@ -82,6 +99,18 @@ export function requireAdmin(req, res, next) {
       success: false,
       message: 'Admin authentication required. Please sign in again.',
     });
+  }
+
+  // If token carries a session ID, verify the session was not logged out / revoked
+  if (payload.sid) {
+    const activeSession = await getSessionById(payload.sid);
+    if (!activeSession || activeSession.type !== 'admin') {
+      return res.status(401).json({
+        success: false,
+        message: 'Admin session has expired or was logged out. Please sign in again.',
+      });
+    }
+    req.adminSessionId = payload.sid;
   }
 
   req.adminUser = payload;
