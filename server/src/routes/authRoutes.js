@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'crypto';
 import AdminUser from '../models/AdminUser.js';
 import { isMongoConnected } from '../config/db.js';
+import { signAdminToken, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -98,10 +99,13 @@ router.post('/setup', async (req, res) => {
         status: 'Active',
         isPrimary: true,
       });
+      const safeUser = sanitizeUser(created);
+      const token = signAdminToken(safeUser);
       return res.status(201).json({
         success: true,
         message: 'Super Admin account created successfully',
-        user: sanitizeUser(created),
+        token,
+        user: safeUser,
       });
     }
 
@@ -118,10 +122,13 @@ router.post('/setup', async (req, res) => {
     };
     inMemoryAdmins.push(createdMem);
 
+    const safeMemUser = sanitizeUser(createdMem);
+    const token = signAdminToken(safeMemUser);
     return res.status(201).json({
       success: true,
       message: 'Super Admin account created successfully',
-      user: sanitizeUser(createdMem),
+      token,
+      user: safeMemUser,
     });
   } catch (error) {
     console.error('Admin setup error:', error);
@@ -169,15 +176,26 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ success: false, message: 'This admin account is inactive' });
     }
 
+    const safeUser = sanitizeUser(admin);
+    const token = signAdminToken(safeUser);
     return res.json({
       success: true,
       message: 'Authenticated successfully',
-      user: sanitizeUser(admin),
+      token,
+      user: safeUser,
     });
   } catch (error) {
     console.error('Admin login error:', error);
     return res.status(500).json({ success: false, message: 'Authentication error' });
   }
+});
+
+// GET /api/auth/me — Verify active admin session token
+router.get('/me', requireAdmin, (req, res) => {
+  return res.json({
+    success: true,
+    user: req.adminUser,
+  });
 });
 
 export default router;

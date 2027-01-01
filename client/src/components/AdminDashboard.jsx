@@ -76,10 +76,30 @@ export default function AdminDashboard({
   onUpdateCategoryTree,
   showToast
 }) {
-  // Authentication State
+  // Authentication State (requires valid signed Bearer token)
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return sessionStorage.getItem('lubna_admin_auth') === 'true';
+    return (
+      sessionStorage.getItem('lubna_admin_auth') === 'true' &&
+      Boolean(sessionStorage.getItem('lubna_admin_token'))
+    );
   });
+
+  // Authenticated fetch helper for protected admin API routes
+  const adminFetch = async (url, options = {}) => {
+    const token = sessionStorage.getItem('lubna_admin_token') || '';
+    const headers = {
+      ...(options.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401) {
+      sessionStorage.removeItem('lubna_admin_auth');
+      sessionStorage.removeItem('lubna_admin_token');
+      setIsAuthenticated(false);
+      if (showToast) showToast('Admin session expired. Please sign in again.', true);
+    }
+    return res;
+  };
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [setupFullName, setSetupFullName] = useState('');
@@ -413,7 +433,7 @@ export default function AdminDashboard({
   const handleSaveMedia = async () => {
     setIsSavingMedia(true);
     try {
-      const res = await fetch('/api/media', {
+      const res = await adminFetch('/api/media', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(mediaData)
@@ -443,7 +463,7 @@ export default function AdminDashboard({
     if (!window.confirm('Reset all website images (hero slides, category banners, newsletter) to factory defaults?')) return;
     setIsResettingMedia(true);
     try {
-      const res = await fetch('/api/media/reset', { method: 'POST' });
+      const res = await adminFetch('/api/media/reset', { method: 'POST' });
       const data = await res.json();
       const resetObj = data.data || {
         heroSlides: DEFAULT_HERO_SLIDES,
@@ -573,7 +593,7 @@ export default function AdminDashboard({
   const fetchOrders = async () => {
     setIsOrdersLoading(true);
     try {
-      const res = await fetch('/api/orders');
+      const res = await adminFetch('/api/orders');
       if (res.ok) {
         const data = await res.json();
         let apiOrders = data.data || [];
@@ -688,7 +708,7 @@ export default function AdminDashboard({
         .map(s => s.trim())
         .filter(Boolean);
 
-      const res = await fetch('/api/categories', {
+      const res = await adminFetch('/api/categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -720,7 +740,7 @@ export default function AdminDashboard({
 
   const handleConfirmDeleteCategory = async (catId) => {
     try {
-      const res = await fetch(`/api/categories/${catId}`, { method: 'DELETE' });
+      const res = await adminFetch(`/api/categories/${catId}`, { method: 'DELETE' });
       if (res.ok) {
         const updatedTree = categoryTree.filter(c => c.id !== catId && c._id !== catId);
         setCategoryTree(updatedTree);
@@ -743,7 +763,7 @@ export default function AdminDashboard({
     if (!subName) return;
 
     try {
-      const res = await fetch(`/api/categories/${catId}/subcategories`, {
+      const res = await adminFetch(`/api/categories/${catId}/subcategories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: subName }),
@@ -767,7 +787,7 @@ export default function AdminDashboard({
 
   const handleDeleteSubcategory = async (catId, subName) => {
     try {
-      const res = await fetch(`/api/categories/${catId}/subcategories/${encodeURIComponent(subName)}`, {
+      const res = await adminFetch(`/api/categories/${catId}/subcategories/${encodeURIComponent(subName)}`, {
         method: 'DELETE',
       });
 
@@ -789,7 +809,7 @@ export default function AdminDashboard({
   const handleResetCategories = async () => {
     if (!window.confirm('Reset categories & subcategories back to default collections?')) return;
     try {
-      const res = await fetch('/api/categories/reset', { method: 'POST' });
+      const res = await adminFetch('/api/categories/reset', { method: 'POST' });
       const data = await res.json();
       if (res.ok && data.data) {
         setCategoryTree(data.data);
@@ -863,6 +883,7 @@ export default function AdminDashboard({
 
       if (res.ok && data.success) {
         sessionStorage.setItem('lubna_admin_auth', 'true');
+        if (data.token) sessionStorage.setItem('lubna_admin_token', data.token);
         sessionStorage.setItem('lubna_admin_username', uname);
         setSetupRequired(false);
         setActiveTab('overview');
@@ -934,6 +955,7 @@ export default function AdminDashboard({
 
       if (res.ok && data.success) {
         sessionStorage.setItem('lubna_admin_auth', 'true');
+        if (data.token) sessionStorage.setItem('lubna_admin_token', data.token);
         sessionStorage.setItem('lubna_admin_username', uname);
         setActiveTab('overview');
         setIsAuthenticated(true);
@@ -990,6 +1012,7 @@ export default function AdminDashboard({
 
   const handleLogout = () => {
     sessionStorage.removeItem('lubna_admin_auth');
+    sessionStorage.removeItem('lubna_admin_token');
     setIsAuthenticated(false);
     setAuthUsername('');
     setAuthPassword('');
@@ -999,7 +1022,7 @@ export default function AdminDashboard({
   // Orders update handler
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
+      const res = await adminFetch(`/api/orders/${orderId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
@@ -1161,7 +1184,7 @@ export default function AdminDashboard({
     try {
       if (editingOrder) {
         const targetId = editingOrder.orderId || editingOrder._id;
-        const res = await fetch(`/api/orders/${targetId}`, {
+        const res = await adminFetch(`/api/orders/${targetId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -1206,7 +1229,7 @@ export default function AdminDashboard({
   const handleDeleteOrder = async (orderId) => {
     if (!window.confirm(`Delete order ${orderId}?`)) return;
     try {
-      await fetch(`/api/orders/${orderId}`, { method: 'DELETE' });
+      await adminFetch(`/api/orders/${orderId}`, { method: 'DELETE' });
     } catch {
       // ignore
     }
@@ -1233,7 +1256,7 @@ export default function AdminDashboard({
     if (!window.confirm('Reset catalog to factory default haute couture collection? This will restore original sample pieces.')) return;
     setIsSeeding(true);
     try {
-      const res = await fetch('/api/products/seed', { method: 'POST' });
+      const res = await adminFetch('/api/products/seed', { method: 'POST' });
       const data = await res.json();
       if (res.ok) {
         if (showToast) showToast(`Catalog refreshed: ${data.message || 'Seeded successfully'}`);
@@ -1253,7 +1276,7 @@ export default function AdminDashboard({
   const handleToggleStock = async (product) => {
     const updatedStatus = !product.inStock;
     try {
-      const res = await fetch(`/api/products/${product._id}`, {
+      const res = await adminFetch(`/api/products/${product._id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ inStock: updatedStatus })
@@ -1275,7 +1298,7 @@ export default function AdminDashboard({
   // Delete Product
   const handleConfirmDeleteProduct = async (id) => {
     try {
-      const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+      const res = await adminFetch(`/api/products/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setProducts(prev => prev.filter(p => p._id !== id));
         if (onRefreshProducts) await onRefreshProducts();
@@ -1306,7 +1329,7 @@ export default function AdminDashboard({
       const endpoint = isEdit ? `/api/products/${formData._id}` : '/api/products';
       const method = isEdit ? 'PUT' : 'POST';
 
-      const res = await fetch(endpoint, {
+      const res = await adminFetch(endpoint, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)

@@ -4,6 +4,7 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { isMongoConnected } from '../config/db.js';
 import { escapeRegex } from '../middleware/security.js';
+import { requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -179,7 +180,7 @@ let inMemoryOrders = [
 ];
 
 // GET all orders
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
   const { status, search } = req.query;
 
   try {
@@ -238,7 +239,7 @@ router.get('/', async (req, res) => {
 });
 
 // GET single order by ID or orderId
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   try {
     if (isMongoConnected) {
@@ -359,7 +360,7 @@ router.post('/', async (req, res) => {
 });
 
 // PATCH / PUT update order status
-router.patch('/:id/status', async (req, res) => {
+router.patch('/:id/status', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
 
@@ -415,7 +416,7 @@ router.patch('/:id/status', async (req, res) => {
 });
 
 // PUT update full order details
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   try {
     const rawCustomer = req.body.customer || {};
@@ -500,7 +501,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE order
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   try {
     let deleted = null;

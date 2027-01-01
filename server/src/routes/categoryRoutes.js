@@ -1,6 +1,7 @@
 import express from 'express';
 import Category from '../models/Category.js';
 import { isMongoConnected } from '../config/db.js';
+import { requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -102,7 +103,7 @@ router.get('/', async (req, res) => {
  * POST /api/categories
  * Create a new top-level category
  */
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   const { name, shortName, itemEstimate, subcategories = [] } = req.body;
 
   if (!name || !name.trim()) {
@@ -176,7 +177,7 @@ router.post('/', async (req, res) => {
  * PUT /api/categories/:id
  * Update category details
  */
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { name, shortName, itemEstimate, subcategories } = req.body;
 
@@ -215,7 +216,7 @@ router.put('/:id', async (req, res) => {
  * DELETE /api/categories/:id
  * Delete an entire category
  */
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {
@@ -245,7 +246,7 @@ router.delete('/:id', async (req, res) => {
  * POST /api/categories/:id/subcategories
  * Add a subcategory to a category
  */
-router.post('/:id/subcategories', async (req, res) => {
+router.post('/:id/subcategories', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { name, matchKey } = req.body;
 
@@ -318,7 +319,7 @@ router.post('/:id/subcategories', async (req, res) => {
  * DELETE /api/categories/:id/subcategories/:subName
  * Remove a subcategory from a category
  */
-router.delete('/:id/subcategories/:subName', async (req, res) => {
+router.delete('/:id/subcategories/:subName', requireAdmin, async (req, res) => {
   const { id, subName } = req.params;
   const decodedSubName = decodeURIComponent(subName).trim();
 
@@ -379,7 +380,7 @@ router.delete('/:id/subcategories/:subName', async (req, res) => {
  * POST /api/categories/reset
  * Reset taxonomy back to initial default categories and subcategories
  */
-router.post('/reset', async (req, res) => {
+router.post('/reset', requireAdmin, async (req, res) => {
   try {
     if (isMongoConnected) {
       await Category.deleteMany({});

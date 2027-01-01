@@ -3,6 +3,7 @@ import Product from '../models/Product.js';
 import { sampleProducts } from '../data/seedData.js';
 import { isMongoConnected } from '../config/db.js';
 import { escapeRegex } from '../middleware/security.js';
+import { requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -158,7 +159,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST seed / reset products in MongoDB
-router.post('/seed', async (req, res) => {
+router.post('/seed', requireAdmin, async (req, res) => {
   try {
     if (isMongoConnected) {
       await Product.deleteMany({});
@@ -193,7 +194,7 @@ router.post('/seed', async (req, res) => {
 });
 
 // POST create product
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   try {
     const payload = {
       name: req.body.name || 'Untitled Piece',
@@ -247,7 +248,7 @@ router.post('/', async (req, res) => {
 });
 
 // PUT update product by ID
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {
@@ -325,7 +326,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE product by ID
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {

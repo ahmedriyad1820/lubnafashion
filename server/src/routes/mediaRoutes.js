@@ -1,6 +1,7 @@
 import express from 'express';
 import SiteMedia from '../models/SiteMedia.js';
 import { isMongoConnected } from '../config/db.js';
+import { requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -90,7 +91,7 @@ router.get('/', async (req, res) => {
 });
 
 // PUT update site media
-router.put('/', async (req, res) => {
+router.put('/', requireAdmin, async (req, res) => {
   const { heroSlides, categoryImages, newsletterImage, announcementText } = req.body;
 
   try {
@@ -127,7 +128,7 @@ router.put('/', async (req, res) => {
 });
 
 // POST reset to factory defaults
-router.post('/reset', async (req, res) => {
+router.post('/reset', requireAdmin, async (req, res) => {
   try {
     const defaultData = {
       heroSlides: DEFAULT_HERO_SLIDES,
